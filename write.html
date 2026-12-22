@@ -3,21 +3,233 @@ layout: default
 permalink: /write/
 title: Write
 ---
-<h1>New post</h1>
-<p>Choose a title, then write your post on GitHub. Committing to main publishes it here. Only use this for public writing.</p>
-<form id="newpost">
-<label for="title">Post title</label>
-<input id="title" required maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #aaa;background:transparent;font:inherit;margin:6px 0 20px">
-<button style="background:#243e54;color:white;border:none;border-radius:4px;font:1rem system-ui;padding:12px 18px;cursor:pointer">Open GitHub editor</button>
-</form>
+<style>
+main{margin-top:10px}
+.bar,.bottom,.actions{display:flex;align-items:center;gap:6px;font: .91rem/1.5 system-ui,sans-serif}
+.bar{position:sticky;top:0;background:#fffefa;z-index:1;padding:5px 0;flex-wrap:wrap;border-bottom:1px solid #e8e7e0;margin-bottom:32px}
+button,.go{font:inherit;cursor:pointer;color:#245d8b;background:none;border:none;border-radius:6px;padding:9px 11px;min-height:40px}
+button:hover,button[aria-pressed=true]{background:#e8f1ef;color:#173c41}
+.bar [data-cmd]{color:#222d35;min-width:38px;font:1.17rem Georgia,serif;padding:6px}
+#view,.push{margin-left:auto}
+.primary,.primary:hover,.go{background:#203e50;color:white}
+#title,#body{outline:none;caret-color:#26777c}
+#title:empty:before,#body[data-empty=true]:before{content:attr(data-hint);color:#838985;pointer-events:none}
+#body[data-empty=true]:before{position:absolute}
+#body{min-height:40vh;padding-bottom:2em;display:flow-root}
+#body>:first-child,#paper>:first-child{margin-top:0}
+#body>div{margin:1em 0}
+#body a{cursor:text}
+#body:focus,#title:focus{outline:none}
+.bottom{border-top:1px solid #dddeda;padding-top:12px;color:#626b71;flex-wrap:wrap}
+#status{font-size:.86rem}
+dialog{width:min(92%,430px);border:none;border-radius:12px;background:#fffefa;padding:24px;color:inherit;box-shadow:0 10px 55px #16324126;font:1rem/1.55 system-ui,sans-serif}
+dialog::backdrop{background:#182a3655}
+dialog h2{font:1.65rem Georgia,serif;margin:0}
+.actions{justify-content:flex-end;flex-wrap:wrap}
+#manual{width:100%;height:120px;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:540px){.bar{gap:1px;font-size:14px}.bar button{padding:7px}.bar [data-cmd]{min-width:34px}.bottom{gap:0}.bottom button{padding:8px}#status{width:100%}.bottom .push{margin-left:-8px}}
+@media(max-width:355px){.bar [data-cmd]{min-width:28px;padding:4px}.bar button{padding:5px}}
+</style>
+<div class="bar" role="group" aria-label="Writing tools">
+<button data-cmd="bold" aria-label="Bold" title="Bold"><b>B</b></button>
+<button data-cmd="italic" aria-label="Italic" title="Italic"><i>I</i></button>
+<button data-cmd="heading" aria-label="Heading" title="Heading">H</button>
+<button data-cmd="quote" aria-label="Block quote" title="Block quote">❝</button>
+<button data-cmd="link" aria-label="Add or remove link" title="Add or remove link"><svg style="vertical-align:middle" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3"/></svg></button>
+<button id="view">Preview</button>
+<button id="next" class="primary">GitHub</button>
+</div>
+<article>
+<time id="date"></time>
+<h1 id="title" contenteditable="plaintext-only" role="textbox" aria-label="Post title" data-hint="Title"></h1>
+<div id="body" contenteditable="true" role="textbox" aria-label="Article" aria-multiline="true" data-hint="Start writing…" data-empty="true" spellcheck="true"></div>
+<div id="paper" hidden></div>
+</article>
+<div class="bottom">
+<span id="status" role="status">Draft stays in this browser</span>
+<button class="push" id="download">Download</button>
+<button id="clear">Clear draft</button>
+</div>
+<dialog id="send">
+<h2>Publish on GitHub</h2>
+<p>Copy your post, then paste it into the empty file on GitHub. Choose <strong>Commit changes</strong> on main to make it public.</p>
+<p id="notice" role="status"></p>
+<textarea id="manual" readonly hidden aria-label="Formatted post"></textarea>
+<div class="actions"><button id="cancel">Close</button><button id="copy" class="primary">Copy post</button><a id="open" class="go" target="_blank" rel="noopener noreferrer" hidden>Open GitHub</a></div>
+</dialog>
+<noscript>Enable JavaScript to use the editor.</noscript>
 <script>
-document.querySelector('form').onsubmit=function(e){
- e.preventDefault()
- const title=document.querySelector('input').value.trim()
- if(!title)return
- const day=new Date().toLocaleDateString('sv-SE',{timeZone:'America/St_Johns'})
- const slug=title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'post'
- const params=new URLSearchParams({filename:'_posts/'+day+'-'+slug+'.md',value:'---\ntitle: '+JSON.stringify(title)+'\n---\n\n'})
- location.href='https://github.com/apachedragonfly/apachedragonfly.github.io/new/main?'+params
+(()=>{
+const $=id=>document.getElementById(id)
+const title=$('title'),body=$('body'),paper=$('paper'),status=$('status'),send=$('send')
+const buttons=[...document.querySelectorAll('[data-cmd]')]
+const key='apache-dragonfly-draft-v1'
+let preview=false,range=null,conflict=false,dirty=false
+const name=()=>title.textContent.trim().replace(/\s+/g,' ')
+function day(){
+ const now=new Date(),timeZone='America/St_Johns'
+ $('date').textContent=now.toLocaleDateString('en-US',{timeZone,year:'numeric',month:'short',day:'numeric'})
+ return now.toLocaleDateString('sv-SE',{timeZone})
 }
+day()
+function url(s){
+ try{let u=new URL(s);if(['https:','http:'].includes(u.protocol))return u.href}catch{}
+ return ''
+}
+function escapeText(text){
+ return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll('{','&#123;')
+}
+function clean(node){
+ if(node.nodeType===3)return escapeText(node.data)
+ if(node.nodeType!==1)return ''
+ const tag=node.localName
+ if(tag==='br')return '<br>'
+ const text=[...node.childNodes].map(clean).join('')
+ if(tag==='a'&&url(node.getAttribute('href')))return '<a href="'+escapeText(url(node.getAttribute('href')))+'">'+text+'</a>'
+ if(tag==='span'&&node.style.fontStyle==='italic')return '<em>'+text+'</em>'
+ const out={b:'strong',strong:'strong',i:'em',em:'em',p:'p',div:'div',h2:'h2',blockquote:'blockquote'}[tag]
+ return typeof out==='string'?'<'+out+'>'+text+'</'+out+'>':text
+}
+function formatted(root){
+ let blocks=[],line=''
+ function flush(){if(line.trim()&&line!=='<br>')blocks.push('<p>'+line+'</p>');line=''}
+ for(const node of root.childNodes){
+  if(['div','p','h2','blockquote'].includes(node.localName)){
+   flush()
+   if(!node.textContent.trim())continue
+   if(node.localName==='div')blocks.push(formatted(node))
+   else blocks.push(clean(node))
+  }else line+=clean(node)
+ }
+ flush()
+ return blocks.join('\n\n')
+}
+function refresh(){
+ const text=body.textContent.trim()
+ body.dataset.empty=String(!text)
+ const count=(body.innerText.trim().match(/\S+/g)||[]).length
+ return count+' word'+(count===1?'':'s')
+}
+function save(){
+ const count=refresh()
+ if(conflict){status.textContent='Changed in another tab. Download before reloading.';return}
+ try{
+  localStorage.setItem(key,JSON.stringify({title:name(),html:formatted(body)}))
+  status.textContent=count+' · Saved in this browser'
+  dirty=false
+ }catch{dirty=true;status.textContent='Couldn’t save here. Download a copy before leaving.'}
+}
+try{
+ const draft=JSON.parse(localStorage.getItem(key))
+ if(draft){
+  title.textContent=draft.title
+  const temp=document.createElement('template')
+  temp.innerHTML=draft.html
+  body.innerHTML=formatted(temp.content)
+  status.textContent=refresh()+' · Saved in this browser'
+ }
+}catch{status.textContent='Browser storage unavailable. Download a copy.'}
+window.addEventListener('storage',e=>{if(e.key===key){conflict=true;save()}})
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+document.execCommand('defaultParagraphSeparator',false,'p')
+for(const field of [body,title]){
+ field.oninput=()=>{dirty=true;if(!field.textContent&&field===title)field.replaceChildren();save()}
+ field.ondrop=e=>e.preventDefault()
+ field.onpaste=e=>{
+  e.preventDefault()
+  const text=e.clipboardData.getData('text/plain')
+  if(!text)return
+  if(field===title||!text.includes('\n'))document.execCommand('insertText',false,field===title?text.replace(/\s+/g,' '):text)
+  else document.execCommand('insertHTML',false,text.replace(/\r/g,'').split(/\n+/).map(t=>'<p>'+escapeText(t)+'</p>').join(''))
+ }
+}
+title.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();body.focus()}}
+document.onselectionchange=()=>{
+ const sel=getSelection()
+ if(!sel.rangeCount||!body.contains(sel.anchorNode)||!body.contains(sel.focusNode))return
+ range=sel.getRangeAt(0).cloneRange()
+ for(const b of buttons.slice(0,2))b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd))
+}
+for(const button of buttons){
+ button.onmousedown=e=>e.preventDefault()
+ button.onclick=()=>{
+  body.focus()
+  const sel=getSelection()
+  if(range&&body.contains(range.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(range)}
+  const cmd=button.dataset.cmd
+  if(cmd==='link'){
+   const el=sel.anchorNode?.parentElement
+   if(el?.closest('a'))document.execCommand('unlink')
+   else{
+    if(sel.isCollapsed){alert('Select the words you want to link first.');return}
+    const input=prompt('Link address','https://')
+    if(!input)return
+    if(!url(input)){alert('Use an http or https address.');return}
+    document.execCommand('createLink',false,url(input))
+   }
+  }else if(cmd==='heading'||cmd==='quote'){
+   const tag=cmd==='heading'?'h2':'blockquote'
+   document.execCommand('formatBlock',false,document.queryCommandValue('formatBlock')===tag?'p':tag)
+  }else document.execCommand(cmd)
+  save()
+ }
+}
+function valid(){
+ if(!name()||!body.textContent.trim()){
+  status.textContent='Add a title and some text first.'
+  ;(!name()?title:body).focus()
+  return false
+ }
+ return true
+}
+$('view').onclick=()=>{
+ if(!preview&&!valid())return
+ preview=!preview
+ day()
+ if(preview)paper.innerHTML=formatted(body)
+ paper.hidden=!preview;body.hidden=preview
+ title.contentEditable=preview?'false':'plaintext-only'
+ buttons.forEach(b=>b.hidden=preview)
+ $('view').textContent=preview?'Edit':'Preview'
+}
+function file(){
+ const slug=name().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').slice(0,70).replace(/^-|-$/g,'')||'post'
+ return day()+'-'+slug+'.md'
+}
+function source(){
+ return '---\ntitle: '+JSON.stringify(name())+'\n---\n\n'+formatted(body)+'\n'
+}
+$('next').onclick=()=>{
+ if(!valid())return
+ $('notice').textContent=''
+ $('open').hidden=$('manual').hidden=true
+ $('copy').textContent='Copy post'
+ $('open').href='https://github.com/apachedragonfly/apachedragonfly.github.io/new/main?filename='+encodeURIComponent('_posts/'+file())
+ send.showModal()
+}
+$('copy').onclick=async()=>{
+ const text=source()
+ try{
+  await navigator.clipboard.writeText(text)
+  $('notice').textContent='Copied. Your draft will stay here.'
+  $('copy').textContent='Copy again'
+ }catch{
+  $('manual').value=text;$('manual').hidden=false;$('manual').select()
+  $('notice').textContent='Copy the selected text manually before opening GitHub.'
+ }
+ $('open').hidden=false
+}
+$('cancel').onclick=()=>send.close()
+$('download').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([source()],{type:'text/markdown;charset=utf-8'}))
+ a.download=file();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+}
+$('clear').onclick=()=>{
+ if(conflict||!confirm('Clear this browser draft? Download a copy first if you need it.'))return
+ if(preview)$('view').click()
+ body.replaceChildren();title.replaceChildren();range=null;save();title.focus()
+}
+})()
 </script>
