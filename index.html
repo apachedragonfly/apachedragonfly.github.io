@@ -1,0 +1,10 @@
+---
+layout: default
+---
+<h1>Posts</h1>
+{% for post in site.posts %}
+<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
+<h2><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h2>
+{% else %}
+<p>No posts yet.</p>
+{% endfor %}

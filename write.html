@@ -1,0 +1,23 @@
+---
+layout: default
+permalink: /write/
+title: Write
+---
+<h1>New post</h1>
+<p>Choose a title, then write your post on GitHub. Committing to main publishes it here. Only use this for public writing.</p>
+<form id="newpost">
+<label for="title">Post title</label>
+<input id="title" required maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #aaa;background:transparent;font:inherit;margin:6px 0 20px">
+<button style="background:#243e54;color:white;border:none;border-radius:4px;font:1rem system-ui;padding:12px 18px;cursor:pointer">Open GitHub editor</button>
+</form>
+<script>
+document.querySelector('form').onsubmit=function(e){
+ e.preventDefault()
+ const title=document.querySelector('input').value.trim()
+ if(!title)return
+ const day=new Date().toLocaleDateString('sv-SE',{timeZone:'America/St_Johns'})
+ const slug=title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'post'
+ const params=new URLSearchParams({filename:'_posts/'+day+'-'+slug+'.md',value:'---\ntitle: '+JSON.stringify(title)+'\n---\n\n'})
+ location.href='https://github.com/apachedragonfly/apachedragonfly.github.io/new/main?'+params
+}
+</script>

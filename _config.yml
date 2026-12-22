@@ -1,0 +1,12 @@
+title: apache dragonfly
+timezone: America/St_Johns
+permalink: /:year/:month/:day/:title/
+plugins:
+  - jekyll-feed
+defaults:
+  - scope:
+      path: ""
+      type: posts
+    values:
+      layout: post
+exclude: [README.md]

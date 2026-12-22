@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title %}{{ page.title | escape }} · {% endif %}apache dragonfly</title>
+<link rel="alternate" type="application/atom+xml" href="{{ '/feed.xml' | relative_url }}">
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(90%,710px);background:#fffefa;color:#222d35;font:1.2rem/1.7 Georgia,serif;overflow-wrap:anywhere}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:30px 0 18px;border-bottom:1px solid #dddeda}
+a{color:#245d8b;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+header a{color:inherit}.name{font-size:clamp(1.75rem,7vw,2.45rem);letter-spacing:-.05em;line-height:1.2}
+main{margin:38px 0 70px}
+h1,h2{font-weight:normal;line-height:1.25;letter-spacing:-.025em;margin:0 0 25px}
+h1{font-size:1.9rem}article h1{font-size:2.2rem;margin:7px 0 26px}
+h2{font-size:1.55rem;margin:5px 0 28px}
+time,footer,header a:last-child{font: .94rem/1.5 system-ui,sans-serif}
+time{display:block;color:#666d71}
+footer{border-top:1px solid #dddeda;padding:16px 0 40px}footer img{width:132px;mix-blend-mode:multiply}
+article img{max-width:100%}pre{overflow:auto;font-size:1rem}blockquote{margin-left:0;border-left:2px solid #bbb;padding-left:1em}
+</style>
+</head>
+<body>
+<header><a class="name" href="{{ '/' | relative_url }}">apache dragonfly</a><a href="{{ '/about/' | relative_url }}">About</a></header>
+<main>{{ content }}</main>
+<footer><a href="{{ '/feed.xml' | relative_url }}">Subscribe via Atom</a><img src="{{ '/shore.svg' | relative_url }}" alt=""></footer>
+</body></html>
