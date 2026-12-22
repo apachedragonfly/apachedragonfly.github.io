@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if page.title %}{{ page.title | escape }} · {% endif %}apache dragonfly</title>
-<link rel="icon" type="image/svg+xml" sizes="any" href="{{ '/dragonfly.svg' | relative_url }}">
+<link rel="icon" type="image/svg+xml" sizes="any" href="{{ '/dragonfly.svg' | relative_url }}?v=2">
 <link rel="alternate" type="application/atom+xml" href="{{ '/feed.xml' | relative_url }}">
 <style>
 *{box-sizing:border-box}
@@ -22,7 +22,7 @@ time{display:block;color:#666d71}
 footer{border-top:1px solid #dddeda;padding:16px 0 40px}footer img{width:132px;mix-blend-mode:multiply}
 article img{max-width:100%}pre{overflow:auto;font-size:1rem}blockquote{margin-left:0;border-left:2px solid #bbb;padding-left:1em}
 .name{display:inline-flex;align-items:center;gap:.24em;white-space:nowrap;font-size:clamp(1.4rem,7.4vw,2.45rem)}
-.name img{width:1.17em;height:auto}
+.name img{width:clamp(21px,.78em,30px);height:auto}
 .name:hover{text-decoration:none;color:#245d8b}
 .links{display:flex;align-items:center;margin-left:-10px}
 .links a{display:grid;place-items:center;width:44px;height:44px;color:#233e51;border-radius:50%}
@@ -32,7 +32,7 @@ footer img{width:min(132px,35vw)}
 </style>
 </head>
 <body>
-<header><a class="name" href="{{ '/' | relative_url }}"><img src="{{ '/dragonfly.svg' | relative_url }}" width="44" height="44" alt="">apache dragonfly</a><a href="{{ '/about/' | relative_url }}">About</a></header>
+<header><a class="name" href="{{ '/' | relative_url }}"><img src="{{ '/dragonfly.svg' | relative_url }}?v=2" width="30" height="30" alt="">apache dragonfly</a><a href="{{ '/about/' | relative_url }}">About</a></header>
 <main>{{ content }}</main>
 <footer><nav class="links" aria-label="Social links and feed">
 <a href="https://x.com/JeremyOnX" aria-label="JeremyOnX on X (Twitter)" title="JeremyOnX on X (Twitter)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
