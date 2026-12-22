@@ -30,6 +30,14 @@ dialog h2{font:1.65rem Georgia,serif;margin:0}
 [hidden]{display:none!important}
 @media(max-width:540px){.bar{gap:1px;font-size:14px}.bar button{padding:7px}.bar [data-cmd]{min-width:34px}.bottom{gap:0}.bottom button{padding:8px}#status{width:100%}.bottom .push{margin-left:-8px}}
 @media(max-width:355px){.bar [data-cmd]{min-width:28px;padding:4px}.bar button{padding:5px}}
+#body figure{cursor:pointer;position:relative}
+#body figure:after{content:"Edit photo";position:absolute;right:8px;top:8px;background:#173346ec;color:white;padding:6px 11px;font:14px/1.5 system-ui,sans-serif;border-radius:5px}
+#details input{display:block;font:inherit;width:100%;padding:9px;border:1px solid #ccd1d1;border-radius:4px;margin:4px 0 14px}
+#remove{color:#9d3625;margin-right:auto}
+#photo{display:grid;place-items:center;padding:6px;color:#203e50}
+#photo[hidden]{display:none}
+@media(max-width:415px){.bar [data-cmd],#photo{min-width:30px;padding:5px}.bar{gap:0}}
+@media(max-width:355px){.bar [data-cmd],#photo{min-width:26px;padding:3px}.bar button{font-size:13px;padding:4px}}
 </style>
 <div class="bar" role="group" aria-label="Writing tools">
 <button data-cmd="bold" aria-label="Bold" title="Bold"><b>B</b></button>
@@ -37,6 +45,8 @@ dialog h2{font:1.65rem Georgia,serif;margin:0}
 <button data-cmd="heading" aria-label="Heading" title="Heading">H</button>
 <button data-cmd="quote" aria-label="Block quote" title="Block quote">❝</button>
 <button data-cmd="link" aria-label="Add or remove link" title="Add or remove link"><svg style="vertical-align:middle" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3"/></svg></button>
+<button id="photo" aria-label="Insert photo" title="Insert photo"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-5 4 4 5-7 5 6"/></svg></button>
+<input id="picker" type="file" accept="image/*" multiple hidden>
 <button id="view">Preview</button>
 <button id="next" class="primary">GitHub</button>
 </div>
@@ -51,9 +61,20 @@ dialog h2{font:1.65rem Georgia,serif;margin:0}
 <button class="push" id="download">Download</button>
 <button id="clear">Clear draft</button>
 </div>
+<dialog id="details">
+<h2>Edit photo</h2>
+<label>Caption (optional)<input id="caption" placeholder="Displayed under the image"></label>
+<label>Alt text (optional)<input id="description" placeholder="Describe the image for screen readers"></label>
+<div class="actions"><button id="remove">Remove</button><button id="back">Cancel</button><button id="apply" class="primary">Done</button></div>
+</dialog>
 <dialog id="send">
 <h2>Publish on GitHub</h2>
-<p>Copy your post, then paste it into the empty file on GitHub. Choose <strong>Commit changes</strong> on main to make it public.</p>
+<div id="upload" hidden>
+<p>Photos are included in one post file. Save it to Files, then choose it on GitHub and tap <strong>Commit changes</strong> to publish.</p>
+<div class="actions"><button class="primary" id="bundle">Save post file</button><a class="go" href="https://github.com/apachedragonfly/apachedragonfly.github.io/upload/main/_posts" target="_blank" rel="noopener noreferrer">Upload on GitHub</a></div>
+<hr style="border:0;border-top:1px solid #dddeda;margin:20px 0">
+</div>
+<p id="how">Copy your post, then paste it into the empty file on GitHub. Choose <strong>Commit changes</strong> on main to make it public.</p>
 <p id="notice" role="status"></p>
 <textarea id="manual" readonly hidden aria-label="Formatted post"></textarea>
 <div class="actions"><button id="cancel">Close</button><button id="copy" class="primary">Copy post</button><a id="open" class="go" target="_blank" rel="noopener noreferrer" hidden>Open GitHub</a></div>
@@ -84,6 +105,10 @@ function clean(node){
  if(node.nodeType===3)return escapeText(node.data)
  if(node.nodeType!==1)return ''
  const tag=node.localName
+ if(tag==='figure'){
+  const img=node.querySelector('img')
+  return img?picture(img.getAttribute('src')||'',img.alt,node.querySelector('figcaption')?.textContent||''):''
+ }
  if(tag==='br')return '<br>'
  const text=[...node.childNodes].map(clean).join('')
  if(tag==='a'&&url(node.getAttribute('href')))return '<a href="'+escapeText(url(node.getAttribute('href')))+'">'+text+'</a>'
@@ -95,6 +120,7 @@ function formatted(root){
  let blocks=[],line=''
  function flush(){if(line.trim()&&line!=='<br>')blocks.push('<p>'+line+'</p>');line=''}
  for(const node of root.childNodes){
+  if(node.localName==='figure'){flush();blocks.push(clean(node));continue}
   if(['div','p','h2','blockquote'].includes(node.localName)){
    flush()
    if(!node.textContent.trim())continue
@@ -107,29 +133,173 @@ function formatted(root){
 }
 function refresh(){
  const text=body.textContent.trim()
- body.dataset.empty=String(!text)
+ body.dataset.empty=String(!text&&!body.querySelector('figure'))
  const count=(body.innerText.trim().match(/\S+/g)||[]).length
  return count+' word'+(count===1?'':'s')
 }
-function save(){
- const count=refresh()
- if(conflict){status.textContent='Changed in another tab. Download before reloading.';return}
- try{
-  localStorage.setItem(key,JSON.stringify({title:name(),html:formatted(body)}))
-  status.textContent=count+' · Saved in this browser'
-  dirty=false
- }catch{dirty=true;status.textContent='Couldn’t save here. Download a copy before leaving.'}
+const photo=$('photo'),picker=$('picker'),details=$('details')
+let active=null,busy=false
+function picture(src,alt='',caption=''){
+ if(!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(src))return ''
+ return '<figure style="margin:1.4em 0;text-align:center"><img style="display:block;margin:auto;max-width:100%;height:auto" src="'+src+'" alt="'+escapeText(alt)+'">'+(caption?'<figcaption style="font:0.94rem/1.5 Georgia,serif;color:#556570;margin-top:8px">'+escapeText(caption)+'</figcaption>':'')+'</figure>'
 }
-try{
- const draft=JSON.parse(localStorage.getItem(key))
- if(draft){
-  title.textContent=draft.title
-  const temp=document.createElement('template')
-  temp.innerHTML=draft.html
-  body.innerHTML=formatted(temp.content)
-  status.textContent=refresh()+' · Saved in this browser'
+function prepare(){
+ if(body.lastChild?.localName==='figure')body.insertAdjacentHTML('beforeend','<p><br></p>')
+ for(const fig of body.querySelectorAll('figure')){
+  fig.contentEditable='false';fig.tabIndex=0;fig.setAttribute('role','button');fig.setAttribute('aria-label','Edit photo, caption or description')
  }
-}catch{status.textContent='Browser storage unavailable. Download a copy.'}
+}
+function changePhoto(fig){
+ active=fig
+ $('description').value=fig.querySelector('img').alt
+ $('caption').value=fig.querySelector('figcaption')?.textContent||''
+ details.showModal()
+}
+body.addEventListener('click',e=>{
+ const fig=e.target.closest('figure')
+ if(fig)changePhoto(fig)
+})
+body.addEventListener('keydown',e=>{
+ if(e.target.matches('figure')&&['Enter',' '].includes(e.key)){e.preventDefault();changePhoto(e.target)}
+})
+$('apply').onclick=()=>{
+ const img=active.querySelector('img')
+ const temp=document.createElement('template')
+ temp.innerHTML=picture(img.src,$('description').value.trim(),$('caption').value.trim())
+ active.replaceWith(temp.content);prepare();details.close();save()
+}
+$('remove').onclick=()=>{if(confirm('Remove this photo from the draft?')){active.remove();details.close();prepare();save()}}
+$('back').onclick=()=>details.close()
+photo.onmousedown=e=>e.preventDefault()
+photo.onclick=()=>picker.click()
+picker.onchange=()=>{addImages([...picker.files]);picker.value=''}
+async function compress(file){
+ const img=new Image(),url=URL.createObjectURL(file)
+ try{
+  img.src=url;await img.decode()
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+  let scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight))
+  for(let i=0;i<6;i++){
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
+   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+   ctx.drawImage(img,0,0,canvas.width,canvas.height)
+   let result=canvas.toDataURL('image/webp',Math.max(.74,.88-.035*i))
+   if(result.startsWith('data:image/png')&&result.length>320000){
+    ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
+    result=canvas.toDataURL('image/jpeg',.84)
+   }
+   if(result.startsWith('data:image/')&&result.length<=350000)return result
+   scale*=.8
+  }
+  throw Error()
+ }finally{URL.revokeObjectURL(url)}
+}
+async function addImages(files){
+ if(busy||preview||!files.length)return
+ busy=true
+ const sel=getSelection()
+ const at=sel.rangeCount&&body.contains(sel.getRangeAt(0).commonAncestorContainer)?sel.getRangeAt(0).cloneRange():range?.cloneRange()
+ status.textContent='Preparing photos…'
+ const locks=[photo,$('clear'),$('next'),$('view'),$('download')]
+ locks.forEach(x=>x.disabled=true)
+ try{
+  const images=[]
+  for(const f of files)images.push(await compress(f))
+  const anchor=at&&body.contains(at.commonAncestorContainer)?at:document.createRange()
+  if(anchor!==at){anchor.selectNodeContents(body);anchor.collapse(false)}
+  anchor.collapse(false)
+  const tail=document.createRange()
+  tail.selectNodeContents(body);tail.setStart(anchor.startContainer,anchor.startOffset)
+  const rest=tail.extractContents()
+  let first
+  for(const src of images){
+   const el=document.createElement('template')
+   el.innerHTML=picture(src)
+   first=first||el.content.firstElementChild
+   body.append(el.content)
+  }
+  let next=rest.firstChild
+  if(!next||next.nodeType!==1||next.localName==='figure'){
+   next=document.createElement('p')
+   if(rest.firstChild?.nodeType===3)next.append(rest.firstChild)
+   rest.prepend(next)
+  }
+  if(!next.hasChildNodes())next.append(document.createElement('br'))
+  body.append(rest);prepare();body.focus()
+  range=document.createRange();range.selectNodeContents(next);range.collapse(true)
+  sel.removeAllRanges();sel.addRange(range)
+  save()
+  first.scrollIntoView({block:'nearest'})
+  status.textContent+=' · Tap a photo to add a caption'
+ }catch{alert('Couldn’t insert this image. Try a JPEG, PNG or screenshot.');save()}
+ finally{locks.forEach(x=>x.disabled=false);busy=false}
+}
+document.addEventListener('paste',e=>{
+ const files=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'))
+ if(files.length&&!preview&&!details.open&&!send.open){
+  e.preventDefault();e.stopPropagation();addImages(files)
+ }
+},true)
+function database(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('dragonfly-writing',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('draft')
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>resolve(req.result)
+ })
+}
+let revision=0
+async function save(){
+ const count=refresh(),rev=++revision
+ if(conflict){status.textContent='Changed in another tab. Download before reloading.';return}
+ dirty=true
+ try{
+  const draft={title:name(),html:formatted(body)}
+  const value=JSON.stringify(draft)
+  if(value.length<1800000){
+   try{
+    localStorage.setItem(key,value)
+    dirty=false;status.textContent=count+' · Saved in this browser'
+    if(!draft.title&&!draft.html&&window.indexedDB)indexedDB.deleteDatabase('dragonfly-writing')
+    return
+   }catch{}
+  }
+  const db=await database()
+  if(rev!==revision){db.close();return}
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('draft','readwrite')
+   tx.oncomplete=resolve;tx.onabort=reject
+   tx.objectStore('draft').put(draft,'current')
+  }).finally(()=>db.close())
+  if(rev!==revision)return
+  localStorage.setItem(key,JSON.stringify({large:true,stamp:Date.now()}))
+  status.textContent=count+' · Saved in this browser';dirty=false
+ }catch{if(rev===revision)status.textContent='Couldn’t save here. Download a copy before leaving.'}
+}
+async function restore(){
+ try{
+  let draft=JSON.parse(localStorage.getItem(key))
+  if(draft?.large){
+   document.querySelector('main').inert=true
+   const db=await database()
+   draft=await new Promise((resolve,reject)=>{
+    const req=db.transaction('draft').objectStore('draft').get('current')
+    req.onsuccess=()=>resolve(req.result);req.onerror=reject
+   }).finally(()=>db.close())
+   if(!draft)throw Error()
+  }
+  if(draft){
+   title.textContent=draft.title
+   const temp=document.createElement('template')
+   temp.innerHTML=draft.html
+   body.innerHTML=formatted(temp.content)
+   prepare()
+   status.textContent=refresh()+' · Saved in this browser'
+  }
+ }catch{status.textContent='Browser storage unavailable. Download a copy.'}
+ finally{document.querySelector('main').inert=false}
+}
+restore()
 window.addEventListener('storage',e=>{if(e.key===key){conflict=true;save()}})
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
 document.execCommand('defaultParagraphSeparator',false,'p')
@@ -176,7 +346,7 @@ for(const button of buttons){
  }
 }
 function valid(){
- if(!name()||!body.textContent.trim()){
+ if(!name()||(!body.textContent.trim()&&!body.querySelector('figure'))){
   status.textContent='Add a title and some text first.'
   ;(!name()?title:body).focus()
   return false
@@ -185,7 +355,7 @@ function valid(){
 }
 $('view').onclick=()=>{
  if(!preview&&!valid())return
- preview=!preview
+ preview=!preview;photo.hidden=preview
  day()
  if(preview)paper.innerHTML=formatted(body)
  paper.hidden=!preview;body.hidden=preview
@@ -202,6 +372,8 @@ function source(){
 }
 $('next').onclick=()=>{
  if(!valid())return
+ $('upload').hidden=!body.querySelector('img')
+ $('how').textContent=body.querySelector('img')?'Or copy and paste the entire post, including the encoded image text.':'Copy the post, paste into GitHub and choose Commit changes on main to publish.'
  $('notice').textContent=''
  $('open').hidden=$('manual').hidden=true
  $('copy').textContent='Copy post'
@@ -226,6 +398,7 @@ $('download').onclick=()=>{
  a.href=URL.createObjectURL(new Blob([source()],{type:'text/markdown;charset=utf-8'}))
  a.download=file();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
 }
+$('bundle').onclick=()=>$('download').click()
 $('clear').onclick=()=>{
  if(conflict||!confirm('Clear this browser draft? Download a copy first if you need it.'))return
  if(preview)$('view').click()
