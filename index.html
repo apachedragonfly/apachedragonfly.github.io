@@ -1,10 +1,22 @@
 ---
 layout: default
 ---
-<h1>Posts</h1>
-{% for post in site.posts %}
-<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
-<h2><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h2>
-{% else %}
-<p>No posts yet.</p>
-{% endfor %}
+<section class="archive" aria-labelledby="archive-title">
+  <h1 id="archive-title">Posts</h1>
+  {% assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
+  {% for year in years %}
+    <section class="archive-year" aria-labelledby="year-{{ year.name }}">
+      <h2 id="year-{{ year.name }}">{{ year.name }}</h2>
+      <ul>
+        {% for post in year.items %}
+          <li><a class="archive-entry" href="{{ post.url | relative_url }}">
+            <span>{{ post.title | escape }}</span>
+            <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d" }}</time>
+          </a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    <p class="archive-empty">No posts yet.</p>
+  {% endfor %}
+</section>
