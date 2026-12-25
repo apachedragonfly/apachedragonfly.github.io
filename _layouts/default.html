@@ -80,6 +80,21 @@ footer img{width:min(132px,35vw)}
 [data-theme=dark] #remove{color:#ffaaaa}
 [data-theme=dark] .name img{filter:invert(1) hue-rotate(175deg)}
 [data-theme=dark] footer img{mix-blend-mode:screen;filter:invert(1) hue-rotate(180deg)}
+
+/* Compact editorial typography */
+body{width:min(90%,680px);font-size:1.0625rem;line-height:1.7}
+header{padding:14px 0 10px;gap:8px}
+.name{font-size:clamp(1.2rem,5.5vw,1.65rem);letter-spacing:-.035em;gap:.35em}
+.name img{width:20px;height:auto;flex:none}
+header a:not(.name){font-size:.82rem}
+#theme{width:44px;height:44px}
+#theme svg{width:17px;height:17px}
+main{margin:30px 0 56px}
+h1{font-size:1.55rem;margin-bottom:20px}
+article h1{font-size:1.8rem;margin:7px 0 22px}
+h2{font-size:1.3rem;margin:5px 0 20px}
+time,footer{font-size:.85rem}
+@media(max-width:340px){header{gap:3px}.name{font-size:1.15rem}.name img{width:18px}}
 </style>
 </head>
 <body>
