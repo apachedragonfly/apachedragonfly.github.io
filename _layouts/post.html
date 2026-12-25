@@ -2,8 +2,12 @@
 layout: default
 ---
 <article>
-<time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time>
-<h1>{{ page.title | escape }}</h1>
-{{ content }}
+  <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time>
+  <h1>{{ page.title | escape }}</h1>
+  {{ content }}
 </article>
-<a href="{{ '/' | relative_url }}">All posts</a>
+<nav class="post-nav" aria-label="Post navigation">
+  <a href="{{ '/' | relative_url }}">All posts</a>
+  {% if page.previous %}<a href="{{ page.previous.url | relative_url }}" rel="prev">Older</a>{% endif %}
+  {% if page.next %}<a href="{{ page.next.url | relative_url }}" rel="next">Newer</a>{% endif %}
+</nav>
